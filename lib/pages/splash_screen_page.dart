@@ -12,7 +12,7 @@ class SplashScreenPage extends StatefulWidget {
 }
 
 class _SplashScreenPageState extends State<SplashScreenPage> {
-  int _durasiDetik = 10;
+  int _durasiDetik = 5;
   Timer? _timer;
 
   @override

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models/produk.dart';
+import '../helpers/database_helper.dart';
+import 'form_produk_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -12,7 +14,11 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _kategoriTerpilih = 0;
-  final List<String> _kategoriList = ['Semua', 'Makanan', 'Minuman', 'Snack'];
+  final List<String> _kategoriList = ['Semua', 'Makanan', 'Minuman', 'Snack', 'Dessert'];
+
+  late Future<List<Produk>> _produkFuture;
+  final _searchController = TextEditingController();
+  String _keywordPencarian = '';
 
   String _formatRupiah(double nominal) {
     final formatCurrency = NumberFormat.currency(
@@ -21,6 +27,76 @@ class _DashboardPageState extends State<DashboardPage> {
       decimalDigits: 0,
     );
     return formatCurrency.format(nominal);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _muatDataProduk();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _muatDataProduk() {
+    setState(() {
+      if (_keywordPencarian.trim().isNotEmpty) {
+        _produkFuture = DatabaseHelper.instance.searchProduk(
+          _keywordPencarian.trim(),
+        );
+      } else {
+        _produkFuture = DatabaseHelper.instance.getProdukByKategori(
+          _kategoriList[_kategoriTerpilih],
+        );
+      }
+    });
+  }
+
+  void _konfirmasiHapusProduk(BuildContext context, Produk item) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Hapus Produk?'),
+          ],
+        ),
+        content: Text(
+          'Apakah Anda yakin ingin menghapus "${item.nama}" dari database SQLite? Data yang dihapus tidak dapat dipulihkan kembali.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await DatabaseHelper.instance.deleteProduk(item.id!);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Produk "${item.nama}" berhasil dihapus dari database!',
+                  ),
+                  backgroundColor: const Color(0xFFFF2D55),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+              _muatDataProduk();
+            },
+            child: const Text('Hapus', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildBadgeStok(int stok) {
@@ -59,15 +135,136 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  Widget _buildProductCard(Produk item) {
+    return Card(
+      elevation: 2,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Image.network(
+                  item.gambarUrl,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (ctx, err, stack) => Container(
+                    color: Colors.grey.shade200,
+                    child: const Center(
+                      child: Icon(Icons.fastfood, size: 40, color: Colors.grey),
+                    ),
+                  ),
+                ),
+                if (item.diskonPersen > 0)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF2D55),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'PROMO ${item.diskonPersen}%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.nama,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _buildBadgeStok(item.stok),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _formatRupiah(item.hargaJual),
+                      style: const TextStyle(
+                        color: Color(0xFFFF2D55),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: Color(0xFFFF2D55),
+                          ),
+                          tooltip: 'Edit',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () async {
+                            final refresh = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    FormProdukPage(produk: item),
+                              ),
+                            );
+                            if (refresh == true) _muatDataProduk();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: Colors.red,
+                          ),
+                          tooltip: 'Hapus',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () =>
+                              _konfirmasiHapusProduk(context, item),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final listTampil = _kategoriTerpilih == 0
-        ? daftarProdukDummy
-        : daftarProdukDummy
-              .where((p) => p.kategori == _kategoriList[_kategoriTerpilih])
-              .toList();
-
     return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Row(
           mainAxisSize: MainAxisSize.min,
@@ -76,21 +273,31 @@ class _DashboardPageState extends State<DashboardPage> {
             SizedBox(width: 8),
             Text(
               'SmartKasir',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 18,
+                color: Colors.white,
+              ),
             ),
           ],
         ),
+        backgroundColor: const Color(0xFFFF2D55),
         actions: [
           IconButton(
-            tooltip: 'Notifikasi Penjualan',
-            icon: const Icon(Icons.notifications_none),
-            onPressed: () {},
+            tooltip: 'Tambah Produk Baru',
+            icon: const Icon(Icons.add_circle_outline, color: Colors.white),
+            onPressed: () async {
+              final refresh = await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const FormProdukPage()),
+              );
+              if (refresh == true) _muatDataProduk();
+            },
           ),
         ],
       ),
       body: Column(
         children: [
-          // Banner Penjualan
           Container(
             margin: const EdgeInsets.all(12),
             padding: const EdgeInsets.all(16),
@@ -157,8 +364,49 @@ class _DashboardPageState extends State<DashboardPage> {
               ],
             ),
           ),
-
-          // Filter Kategori
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) {
+                setState(() {
+                  _keywordPencarian = val;
+                  _muatDataProduk();
+                });
+              },
+              decoration: InputDecoration(
+                hintText: 'Cari nama produk kasir ...',
+                prefixIcon: const Icon(Icons.search, color: Color(0xFFFF2D55)),
+                suffixIcon: _keywordPencarian.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {
+                            _keywordPencarian = '';
+                            _muatDataProduk();
+                          });
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: 0,
+                  horizontal: 16,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           SizedBox(
             height: 42,
             child: ListView.builder(
@@ -169,10 +417,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 final isSelected = _kategoriTerpilih == index;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
+                  child: ChoiceChip(
                     label: Text(_kategoriList[index]),
                     selected: isSelected,
                     selectedColor: const Color(0xFFFF2D55),
+                    backgroundColor: Colors.white,
                     labelStyle: TextStyle(
                       color: isSelected ? Colors.white : Colors.black87,
                       fontWeight: isSelected
@@ -180,10 +429,15 @@ class _DashboardPageState extends State<DashboardPage> {
                           : FontWeight.normal,
                       fontSize: 12,
                     ),
-                    onSelected: (val) {
-                      setState(() {
-                        _kategoriTerpilih = index;
-                      });
+                    onSelected: (selected) {
+                      if (selected) {
+                        setState(() {
+                          _kategoriTerpilih = index;
+                          _searchController.clear();
+                          _keywordPencarian = '';
+                        });
+                        _muatDataProduk();
+                      }
                     },
                   ),
                 );
@@ -191,137 +445,66 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
           const SizedBox(height: 8),
-
-          // Grid Katalog Otomatis Menyesuaikan Layar (Auto Responsive)
           Expanded(
-            child: listTampil.isEmpty
-                ? const Center(
-                    child: Text('Tidak ada produk pada kategori ini'),
-                  )
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 220, // Lebar ideal tiap kartu produk (otomatis nambah kolom jika layar melebar)
-                          childAspectRatio: 0.78, // Rasio tinggi-lebar agar tidak melar dan proporsional
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
+            child: FutureBuilder<List<Produk>>(
+              future: _produkFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: Color(0xFFFF2D55)),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Text(
+                        'Terjadi kesalahan memuat database: ${snapshot.error}',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  );
+                }
+                final daftarProduk = snapshot.data ?? [];
+                if (daftarProduk.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          size: 60,
+                          color: Colors.grey.shade400,
                         ),
-                    itemCount: listTampil.length,
-                    itemBuilder: (context, index) {
-                      final produk = listTampil[index];
-                      return Card(
-                        elevation: 2,
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                        const SizedBox(height: 10),
+                        Text(
+                          _keywordPencarian.isNotEmpty
+                              ? 'Produk "$_keywordPencarian" tidak ditemukan.'
+                              : 'Belum ada produk pada kategori ini.',
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 14,
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Stack(
-                                children: [
-                                  Image.network(
-                                    produk.gambarUrl,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    height: double.infinity,
-                                    errorBuilder: (ctx, err, stack) =>
-                                        Container(
-                                          color: Colors.grey.shade200,
-                                          child: const Center(
-                                            child: Icon(
-                                              Icons.fastfood,
-                                              size: 40,
-                                              color: Colors.grey,
-                                            ),
-                                          ),
-                                        ),
-                                  ),
-                                  if (produk.diskonPersen > 0)
-                                    Positioned(
-                                      top: 8,
-                                      left: 8,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFFF2D55),
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'PROMO ${produk.diskonPersen}%',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    produk.nama,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  _buildBadgeStok(produk.stok),
-                                  const SizedBox(height: 6),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        _formatRupiah(produk.harga),
-                                        style: const TextStyle(
-                                          color: Color(0xFFFF2D55),
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                      InkWell(
-                                        onTap: produk.stok == 0 ? null : () {},
-                                        borderRadius: BorderRadius.circular(12),
-                                        child: CircleAvatar(
-                                          radius: 13,
-                                          backgroundColor: produk.stok == 0
-                                              ? Colors.grey.shade300
-                                              : const Color(0xFFFF2D55),
-                                          child: const Icon(
-                                            Icons.add,
-                                            color: Colors.white,
-                                            size: 15,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                      ],
+                    ),
+                  );
+                }
+                return GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220,
+                    childAspectRatio: 0.78,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
                   ),
+                  itemCount: daftarProduk.length,
+                  itemBuilder: (context, index) {
+                    return _buildProductCard(daftarProduk[index]);
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
