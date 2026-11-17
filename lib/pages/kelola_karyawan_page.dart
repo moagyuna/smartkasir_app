@@ -28,7 +28,8 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _activeCashierId = prefs.getInt('active_cashier_id');
-      _activeCashierName = prefs.getString('active_cashier_name') ?? 'Belum Ditentukan';
+      _activeCashierName =
+          prefs.getString('active_cashier_name') ?? 'Belum Ditentukan';
       _karyawanFuture = DatabaseHelper.instance.getAllKaryawan();
     });
   }
@@ -94,7 +95,9 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('Data staf "${staf.namaKaryawan}" telah dihapus!'),
+                  content: Text(
+                    'Data staf "${staf.namaKaryawan}" telah dihapus!',
+                  ),
                   backgroundColor: Colors.red.shade700,
                   behavior: SnackBarBehavior.floating,
                 ),
@@ -114,6 +117,9 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
     if (peran == 'Manajer') {
       bg = Colors.amber.shade100;
       fg = Colors.amber.shade900;
+    } else if (peran == 'Supervisor') {
+      bg = Colors.purple.shade100;
+      fg = Colors.purple.shade900;
     } else if (peran == 'Admin') {
       bg = Colors.blue.shade100;
       fg = Colors.blue.shade900;
@@ -174,7 +180,11 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
                 const CircleAvatar(
                   radius: 22,
                   backgroundColor: Colors.white24,
-                  child: Icon(Icons.verified_user, color: Colors.amber, size: 26),
+                  child: Icon(
+                    Icons.verified_user,
+                    color: Colors.amber,
+                    size: 26,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -215,7 +225,9 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('Terjadi kesalahan database: ${snapshot.error}'),
+                    child: Text(
+                      'Terjadi kesalahan database: ${snapshot.error}',
+                    ),
                   );
                 }
 
@@ -261,8 +273,9 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
                           backgroundColor: isActive
                               ? const Color(0xFFFF2D55)
                               : Colors.grey.shade200,
-                          foregroundColor:
-                              isActive ? Colors.white : Colors.grey.shade700,
+                          foregroundColor: isActive
+                              ? Colors.white
+                              : Colors.grey.shade700,
                           child: Text(
                             staf.namaKaryawan.isNotEmpty
                                 ? staf.namaKaryawan[0].toUpperCase()
@@ -289,7 +302,7 @@ class _KelolaKaryawanPageState extends State<KelolaKaryawanPage> {
                         subtitle: Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            'PIN: •••• | ID: #${staf.id}',
+                            'PIN: •••••• | ID: #${staf.id}',
                             style: TextStyle(
                               color: Colors.grey.shade600,
                               fontSize: 12,

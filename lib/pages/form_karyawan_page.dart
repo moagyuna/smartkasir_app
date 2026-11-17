@@ -20,7 +20,8 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
   final _pinController = TextEditingController();
 
   String _peranTerpilih = 'Kasir';
-  final List<String> _daftarPeran = ['Kasir', 'Admin', 'Manajer'];
+  // Tantangan 1: Tambah opsi 'Supervisor'
+  final List<String> _daftarPeran = ['Kasir', 'Admin', 'Supervisor', 'Manajer'];
 
   bool _sedangMenyimpan = false;
 
@@ -99,10 +100,7 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
       appBar: AppBar(
         title: Text(
           _isEditMode ? 'Edit Data Karyawan' : 'Tambah Staf Kasir Baru',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
         backgroundColor: const Color(0xFFFF2D55),
         iconTheme: const IconThemeData(color: Colors.white),
@@ -115,7 +113,6 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Banner Informasi Otorisasi
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -123,18 +120,14 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFFFB3C1)),
                 ),
-                child: Row(
+                child: const Row(
                   children: [
-                    const Icon(
-                      Icons.badge_outlined,
-                      color: Color(0xFFFF2D55),
-                      size: 28,
-                    ),
-                    const SizedBox(width: 12),
+                    Icon(Icons.badge_outlined, color: Color(0xFFFF2D55), size: 28),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Setiap staf kasir memiliki PIN 4 digit untuk login shift penjualan.',
-                        style: const TextStyle(
+                        'Setiap staf kasir memiliki PIN 6 digit standar keamanan untuk login shift penjualan.',
+                        style: TextStyle(
                           color: Color(0xFF990022),
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -152,53 +145,39 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
                 decoration: InputDecoration(
                   labelText: 'Nama Lengkap Karyawan',
                   hintText: 'Contoh: Siti Rahmah',
-                  prefixIcon: const Icon(
-                    Icons.person_outline,
-                    color: Color(0xFFFF2D55),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  prefixIcon: const Icon(Icons.person_outline, color: Color(0xFFFF2D55)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   filled: true,
                   fillColor: Colors.white,
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty)
-                    return 'Nama karyawan wajib diisi!';
-                  if (val.trim().length < 3)
-                    return 'Nama karyawan minimal 3 karakter!';
+                  if (val == null || val.trim().isEmpty) return 'Nama karyawan wajib diisi!';
+                  if (val.trim().length < 3) return 'Nama karyawan minimal 3 karakter!';
                   return null;
                 },
               ),
               const SizedBox(height: 16),
 
-              // 2. Input PIN Keamanan 4 Digit
+              // 2. Tantangan 2: Input PIN Keamanan Tepat 6 Digit Angka
               TextFormField(
                 controller: _pinController,
                 keyboardType: TextInputType.number,
                 obscureText: true,
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
+                  LengthLimitingTextInputFormatter(6),
                 ],
                 decoration: InputDecoration(
-                  labelText: 'PIN Kasir (4 Digit Angka)',
-                  hintText: 'Contoh: 1234',
-                  prefixIcon: const Icon(
-                    Icons.lock_outline,
-                    color: Color(0xFFFF2D55),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  labelText: 'PIN Kasir (6 Digit Angka)',
+                  hintText: 'Contoh: 123456',
+                  prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFFFF2D55)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   filled: true,
                   fillColor: Colors.white,
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty)
-                    return 'PIN kasir wajib diisi!';
-                  if (val.trim().length != 4)
-                    return 'PIN kasir harus tepat 4 digit angka!';
+                  if (val == null || val.trim().isEmpty) return 'PIN kasir wajib diisi!';
+                  if (val.trim().length != 6) return 'PIN kasir harus tepat 6 digit angka!';
                   return null;
                 },
               ),
@@ -209,13 +188,8 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
                 value: _peranTerpilih,
                 decoration: InputDecoration(
                   labelText: 'Peran / Jabatan Toko',
-                  prefixIcon: const Icon(
-                    Icons.work_outline,
-                    color: Color(0xFFFF2D55),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  prefixIcon: const Icon(Icons.work_outline, color: Color(0xFFFF2D55)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   filled: true,
                   fillColor: Colors.white,
                 ),
@@ -238,34 +212,20 @@ class _FormKaryawanPageState extends State<FormKaryawanPage> {
                   backgroundColor: const Color(0xFFFF2D55),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 icon: _sedangMenyimpan
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                       )
-                    : Icon(
-                        _isEditMode
-                            ? Icons.check_circle_outline
-                            : Icons.save_outlined,
-                      ),
+                    : Icon(_isEditMode ? Icons.check_circle_outline : Icons.save_outlined),
                 label: Text(
                   _sedangMenyimpan
                       ? 'Menyimpan Data...'
-                      : (_isEditMode
-                            ? 'Perbarui Data Karyawan'
-                            : 'Simpan Karyawan Baru'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
+                      : (_isEditMode ? 'Perbarui Data Karyawan' : 'Simpan Karyawan Baru'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),
             ],
