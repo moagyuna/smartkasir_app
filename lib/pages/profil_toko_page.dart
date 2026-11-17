@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'kelola_karyawan_page.dart';
+
 class ProfilTokoPage extends StatefulWidget {
   const ProfilTokoPage({super.key});
 
@@ -9,93 +11,255 @@ class ProfilTokoPage extends StatefulWidget {
 }
 
 class _ProfilTokoPageState extends State<ProfilTokoPage> {
-  final TextEditingController _namaTokoController = TextEditingController();
-  final TextEditingController _alamatController = TextEditingController();
-  bool _isLoading = true;
+  final _namaTokoController = TextEditingController();
+  final _alamatController = TextEditingController();
+  final _noWaController = TextEditingController();
+  final _footerController = TextEditingController();
+
+  bool _sedangMenyimpan = false;
+  String _activeCashierName = 'Belum Ditentukan';
 
   @override
   void initState() {
     super.initState();
-    _muatDataToko();
+    _muatProfilToko();
   }
 
-  Future<void> _muatDataToko() async {
+  @override
+  void dispose() {
+    _namaTokoController.dispose();
+    _alamatController.dispose();
+    _noWaController.dispose();
+    _footerController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _muatProfilToko() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
       _namaTokoController.text =
-          prefs.getString('nama_toko') ?? 'SmartKasir Store';
-      _alamatController.text =
-          prefs.getString('alamat_toko') ??
-          'Jl. Brigjend H. Hasan Basri, Banjarmasin';
-      _isLoading = false;
+          prefs.getString('nama_toko') ?? 'SmartKasir Poliban';
+      _alamatController.text = prefs.getString('alamat_toko') ??
+          'Jl. Brigjend H. Hasan Basry, Banjarmasin';
+      _noWaController.text = prefs.getString('no_wa') ?? '081234567890';
+      _footerController.text = prefs.getString('footer_struk') ??
+          'Terima Kasih Atas Kunjungan Anda! Barang yang sudah dibeli tidak dapat ditukar.';
+      _activeCashierName =
+          prefs.getString('active_cashier_name') ?? 'Belum Ditentukan';
     });
   }
 
-  Future<void> _simpanDataToko() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('nama_toko', _namaTokoController.text);
-    await prefs.setString('alamat_toko', _alamatController.text);
+  Future<void> _simpanProfilToko() async {
+    setState(() => _sedangMenyimpan = true);
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil toko berhasil diperbarui!')),
-      );
-    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('nama_toko', _namaTokoController.text.trim());
+    await prefs.setString('alamat_toko', _alamatController.text.trim());
+    await prefs.setString('no_wa', _noWaController.text.trim());
+    await prefs.setString('footer_struk', _footerController.text.trim());
+
+    setState(() => _sedangMenyimpan = false);
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Identitas toko berhasil diperbarui!'),
+        backgroundColor: Color(0xFFFF2D55),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil Toko')),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        title: const Text(
+          'Profil & Pengaturan Toko',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFFFF2D55),
+        iconTheme: const IconThemeData(color: Colors.white),
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFFB3C1)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF2D55).withValues(alpha: 0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
                 children: [
-                  const Center(
-                    child: CircleAvatar(
-                      radius: 40,
-                      backgroundColor: Color(0xFFFF2D55),
-                      child: Icon(Icons.store, size: 40, color: Colors.white),
+                  const CircleAvatar(
+                    radius: 24,
+                    backgroundColor: Color(0xFFFF2D55),
+                    child: Icon(Icons.storefront, color: Colors.white, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'KASIR AKTIF SHIFT INI',
+                          style: TextStyle(
+                            color: Colors.grey,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          _activeCashierName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _namaTokoController,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Toko',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.business),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const KelolaKaryawanPage(),
+                        ),
+                      );
+                      _muatProfilToko();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFF2D55),
+                      side: const BorderSide(color: Color(0xFFFF2D55)),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _alamatController,
-                    decoration: const InputDecoration(
-                      labelText: 'Alamat Toko',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.location_on),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFFF2D55),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      onPressed: _simpanDataToko,
-                      icon: const Icon(Icons.save),
-                      label: const Text('Simpan Perubahan'),
-                    ),
+                    icon: const Icon(Icons.people_outline, size: 16),
+                    label: const Text('Kelola'),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+            const Text(
+              'IDENTITAS USAHA & STRUK KASIR',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: Color(0xFFFF2D55),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _namaTokoController,
+              decoration: InputDecoration(
+                labelText: 'Nama Toko / Usaha',
+                prefixIcon: const Icon(Icons.store, color: Color(0xFFFF2D55)),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _alamatController,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Alamat Toko',
+                prefixIcon: const Icon(
+                  Icons.location_on_outlined,
+                  color: Color(0xFFFF2D55),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _noWaController,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: 'Nomor WhatsApp / Kontak Toko',
+                prefixIcon: const Icon(
+                  Icons.phone_outlined,
+                  color: Color(0xFFFF2D55),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _footerController,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Catatan Kaki Struk (Footer Nota)',
+                hintText: 'Contoh: Terima kasih atas kunjungan Anda!',
+                prefixIcon: const Icon(
+                  Icons.receipt_outlined,
+                  color: Color(0xFFFF2D55),
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _sedangMenyimpan ? null : _simpanProfilToko,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF2D55),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: _sedangMenyimpan
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.save),
+              label: Text(
+                _sedangMenyimpan
+                    ? 'Menyimpan Pengaturan...'
+                    : 'Simpan Profil Toko',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
