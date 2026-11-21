@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/database_helper.dart';
 import 'kelola_karyawan_page.dart';
+import 'kelola_pelanggan_page.dart';
 
 class ProfilTokoPage extends StatefulWidget {
   const ProfilTokoPage({super.key});
@@ -19,6 +21,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
 
   bool _sedangMenyimpan = false;
   String _activeCashierName = 'Belum Ditentukan';
+  int _totalPelanggan = 0;
 
   @override
   void initState() {
@@ -38,9 +41,11 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
 
   Future<void> _muatProfilToko() async {
     final prefs = await SharedPreferences.getInstance();
+    final jumlahPelanggan = await DatabaseHelper.instance.countPelanggan();
+
     setState(() {
       _namaTokoController.text =
-          prefs.getString('nama_toko') ?? 'SmartKasir Poliban';
+          prefs.getString('nama_toko') ?? 'Warkop Demanda';
       _alamatController.text = prefs.getString('alamat_toko') ??
           'Jl. Brigjend H. Hasan Basry, Banjarmasin';
       _noWaController.text = prefs.getString('no_wa') ?? '081234567890';
@@ -50,6 +55,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
           'Terima Kasih Atas Kunjungan Anda! Barang yang sudah dibeli tidak dapat ditukar.';
       _activeCashierName =
           prefs.getString('active_cashier_name') ?? 'Belum Ditentukan';
+      _totalPelanggan = jumlahPelanggan;
     });
   }
 
@@ -78,7 +84,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFFF8F9),
       appBar: AppBar(
         title: const Text(
           'Profil & Pengaturan Toko',
@@ -93,7 +99,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Kartu Ringkasan Kasir Bertugas
+            // KARTU RINGKASAN KASIR BERTUGAS
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -158,9 +164,58 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+
+            // TANTANGAN 3: COUNTER JUMLAH PELANGGAN DI TAB TOKO
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFFB3C1)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF2D55).withValues(alpha: 0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  radius: 20,
+                  backgroundColor: Color(0xFFE11D48),
+                  child: Icon(Icons.people_alt, color: Colors.white, size: 20),
+                ),
+                title: const Text(
+                  'Data Pelanggan & Lokasi GPS',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                subtitle: Text(
+                  '$_totalPelanggan Member Pelanggan Terdaftar',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFFE11D48),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: Color(0xFFFF2D55),
+                ),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const KelolaPelangganPage(),
+                    ),
+                  );
+                  _muatProfilToko();
+                },
+              ),
+            ),
             const SizedBox(height: 20),
 
-            // Form Identitas Usaha (SharedPreferences)
+            // FORM IDENTITAS USAHA (SHAREDPREFERENCES)
             const Text(
               'IDENTITAS USAHA & STRUK KASIR',
               style: TextStyle(
@@ -171,7 +226,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
             ),
             const SizedBox(height: 12),
 
-            // 1. Nama Toko
+            // 1. NAMA TOKO
             TextFormField(
               controller: _namaTokoController,
               decoration: InputDecoration(
@@ -186,7 +241,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
             ),
             const SizedBox(height: 14),
 
-            // 2. Alamat Toko
+            // 2. ALAMAT TOKO
             TextFormField(
               controller: _alamatController,
               maxLines: 2,
@@ -205,7 +260,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
             ),
             const SizedBox(height: 14),
 
-            // 3. Kontak WhatsApp / Telepon
+            // 3. KONTAK WHATSAPP / TELEPON
             TextFormField(
               controller: _noWaController,
               keyboardType: TextInputType.phone,
@@ -224,7 +279,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
             ),
             const SizedBox(height: 14),
 
-            // 4. Akun Instagram Toko (Uji Tantangan 3)
+            // 4. AKUN INSTAGRAM TOKO
             TextFormField(
               controller: _igTokoController,
               decoration: InputDecoration(
@@ -243,7 +298,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
             ),
             const SizedBox(height: 14),
 
-            // 5. Catatan Kaki Struk (Footer Receipt)
+            // 5. CATATAN KAKI STRUK (FOOTER RECEIPT)
             TextFormField(
               controller: _footerController,
               maxLines: 2,
@@ -263,7 +318,7 @@ class _ProfilTokoPageState extends State<ProfilTokoPage> {
             ),
             const SizedBox(height: 24),
 
-            // Tombol Simpan Pengaturan
+            // TOMBOL SIMPAN PENGATURAN
             ElevatedButton.icon(
               onPressed: _sedangMenyimpan ? null : _simpanProfilToko,
               style: ElevatedButton.styleFrom(
