@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'dashboard_page.dart';
-import 'kasir_page.dart';
-import 'riwayat_page.dart';
+import 'transaksi_pos_page.dart';
+import 'riwayat_transaksi_page.dart';
 import 'profil_toko_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
@@ -17,8 +17,8 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
 
   final List<Widget> _pages = [
     const DashboardPage(),
-    const KasirPage(),
-    const RiwayatPage(),
+    const TransaksiPosPage(),
+    const RiwayatTransaksiPage(),
     const ProfilTokoPage(),
   ];
 
