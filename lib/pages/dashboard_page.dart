@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/produk.dart';
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
+import '../models/produk.dart';
 import 'form_produk_page.dart';
 import 'kelola_pelanggan_page.dart';
 
@@ -15,9 +16,18 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   int _kategoriTerpilih = 0;
-  final List<String> _kategoriList = ['Semua', 'Makanan', 'Minuman', 'Snack'];
+  final List<String> _kategoriList = [
+    'Semua',
+    'Makanan',
+    'Minuman',
+    'Snack',
+    'Dessert',
+    'Lainnya',
+  ];
 
   late Future<List<Produk>> _produkFuture;
+  double _omzetHariIni = 0.0;
+  int _transaksiHariIni = 0;
 
   final _searchController = TextEditingController();
   String _keywordPencarian = '';
@@ -25,7 +35,7 @@ class _DashboardPageState extends State<DashboardPage> {
   String _formatRupiah(double nominal) {
     final formatCurrency = NumberFormat.currency(
       locale: 'id_ID',
-      symbol: 'Rp',
+      symbol: 'Rp ',
       decimalDigits: 0,
     );
     return formatCurrency.format(nominal);
@@ -35,12 +45,22 @@ class _DashboardPageState extends State<DashboardPage> {
   void initState() {
     super.initState();
     _muatDataProduk();
+    _muatStatistikHariIni();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _muatStatistikHariIni() async {
+    final ringkasan = await DatabaseHelper.instance.getRingkasanOmzetHariIni();
+    if (!mounted) return;
+    setState(() {
+      _omzetHariIni = (ringkasan['total_omzet'] as num?)?.toDouble() ?? 0.0;
+      _transaksiHariIni = (ringkasan['total_transaksi'] as int?) ?? 0;
+    });
   }
 
   void _muatDataProduk() {
@@ -138,6 +158,11 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget _buildProductCard(Produk item) {
+    final bool adaDiskon = item.diskonPersen > 0;
+    final double hargaSetelahDiskon = adaDiskon
+        ? item.hargaJual * (1 - item.diskonPersen / 100.0)
+        : item.hargaJual;
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -159,27 +184,18 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. FOTO PRODUK
+          // 1. FOTO PRODUK (MENDUKUNG BASE64 KAMERA/GALERI & NETWORK URL)
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             child: Stack(
               children: [
-                Image.network(
+                ThermalReceiptHelper.buildProductImage(
                   item.gambarUrl,
                   height: 105,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    height: 105,
-                    color: const Color(0xFFFFF0F3),
-                    child: const Icon(
-                      Icons.fastfood,
-                      size: 36,
-                      color: Color(0xFFFF2D55),
-                    ),
-                  ),
                 ),
-                if (item.diskonPersen > 0)
+                if (adaDiskon)
                   Positioned(
                     top: 6,
                     left: 6,
@@ -206,7 +222,7 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
 
-          // 2. DESKRIPSI & HARGA PRODUK
+          // 2. DESKRIPSI & HARGA PRODUK (HARGA PROMO + HARGA ASLI CORET)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
             child: Column(
@@ -223,15 +239,47 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: 3),
                 _buildBadgeStok(item.stok),
-                const SizedBox(height: 3),
-                Text(
-                  _formatRupiah(item.hargaJual),
-                  style: const TextStyle(
-                    color: Color(0xFFFF2D55),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                const SizedBox(height: 4),
+                if (adaDiskon)
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _formatRupiah(hargaSetelahDiskon),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFFF2D55),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          _formatRupiah(item.hargaJual),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey.shade500,
+                            fontSize: 10.5,
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: Colors.grey.shade500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Text(
+                    _formatRupiah(item.hargaJual),
+                    style: const TextStyle(
+                      color: Color(0xFFFF2D55),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -266,7 +314,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         builder: (context) => FormProdukPage(produk: item),
                       ),
                     );
-                    if (refresh == true) _muatDataProduk();
+                    if (refresh == true) {
+                      _muatDataProduk();
+                      _muatStatistikHariIni();
+                    }
                   },
                 ),
                 IconButton(
@@ -330,6 +381,14 @@ class _DashboardPageState extends State<DashboardPage> {
         backgroundColor: const Color(0xFFFF2D55),
         actions: [
           IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            tooltip: 'Segarkan Data',
+            onPressed: () {
+              _muatDataProduk();
+              _muatStatistikHariIni();
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.add_circle_outline, color: Colors.white),
             tooltip: 'Tambah Produk Baru',
             onPressed: () async {
@@ -344,7 +403,7 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       body: Column(
         children: [
-          // 1. BANNER TOTAL TRANSAKSI HARIAN
+          // 1. BANNER TOTAL TRANSAKSI HARIAN (REAL-TIME SQLITE)
           Container(
             width: double.infinity,
             margin: const EdgeInsets.all(16),
@@ -360,17 +419,17 @@ class _DashboardPageState extends State<DashboardPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Total Penjualan Hari Ini',
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Rp 845.000',
-                      style: TextStyle(
+                      _formatRupiah(_omzetHariIni),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -387,13 +446,17 @@ class _DashboardPageState extends State<DashboardPage> {
                     color: Colors.white24,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.receipt_long, color: Colors.white, size: 16),
-                      SizedBox(width: 4),
+                      const Icon(
+                        Icons.receipt_long,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
                       Text(
-                        '34 Transaksi',
-                        style: TextStyle(
+                        '$_transaksiHariIni Transaksi',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
@@ -568,8 +631,9 @@ class _DashboardPageState extends State<DashboardPage> {
                     side: const BorderSide(color: Color(0xFFFFB3C1)),
                     labelStyle: TextStyle(
                       color: isSelected ? Colors.white : Colors.black87,
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
                       fontSize: 12,
                     ),
                     onSelected: (selected) {
@@ -596,9 +660,7 @@ class _DashboardPageState extends State<DashboardPage> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFFFF2D55),
-                    ),
+                    child: CircularProgressIndicator(color: Color(0xFFFF2D55)),
                   );
                 }
 
@@ -644,7 +706,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    mainAxisExtent: 220,
+                    mainAxisExtent: 228,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
                   ),

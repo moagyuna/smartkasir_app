@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../models/produk.dart';
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
+import '../models/produk.dart';
 
 class KasirPage extends StatefulWidget {
   const KasirPage({super.key});
@@ -41,7 +42,7 @@ class _KasirPageState extends State<KasirPage> {
           'Transaksi Kasir POS',
           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
         ),
-        backgroundColor: const Color(0xFFFF2D55), // Tema Pink
+        backgroundColor: const Color(0xFFFF2D55),
       ),
       body: FutureBuilder<List<Produk>>(
         future: _produkFuture,
@@ -67,6 +68,11 @@ class _KasirPageState extends State<KasirPage> {
             itemCount: produkList.length,
             itemBuilder: (context, index) {
               final produk = produkList[index];
+              final adaDiskon = produk.diskonPersen > 0;
+              final hargaAkhir = adaDiskon
+                  ? produk.hargaJual * (1 - produk.diskonPersen / 100.0)
+                  : produk.hargaJual;
+
               return Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 shape: RoundedRectangleBorder(
@@ -75,26 +81,68 @@ class _KasirPageState extends State<KasirPage> {
                 child: ListTile(
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: Image.network(
+                    child: ThermalReceiptHelper.buildProductImage(
                       produk.gambarUrl,
                       width: 50,
                       height: 50,
                       fit: BoxFit.cover,
-                      errorBuilder: (ctx, err, stack) => Container(
-                        width: 50,
-                        height: 50,
-                        color: Colors.grey.shade200,
-                        child: const Icon(Icons.fastfood, color: Colors.grey),
-                      ),
                     ),
                   ),
-                  title: Text(
-                    produk.nama,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          produk.nama,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      if (adaDiskon)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF2D55),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '-${produk.diskonPersen}%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  subtitle: Text(
-                    'Stok: ${produk.stok} | ${_formatRupiah(produk.hargaJual)}',
-                    style: const TextStyle(color: Color(0xFFFF2D55)),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            'Stok: ${produk.stok} | ${_formatRupiah(hargaAkhir)}',
+                            style: const TextStyle(
+                              color: Color(0xFFFF2D55),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (adaDiskon) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              _formatRupiah(produk.hargaJual),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
                   ),
                   trailing: IconButton(
                     icon: const Icon(

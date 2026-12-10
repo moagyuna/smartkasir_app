@@ -9,6 +9,9 @@ import '../models/karyawan.dart';
 import '../models/pelanggan.dart';
 import '../models/transaksi.dart';
 
+typedef ProdukTerlarisRow = Map<String, dynamic>;
+typedef ProdukTerlarisList = List<ProdukTerlarisRow>;
+
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
@@ -186,6 +189,7 @@ class DatabaseHelper {
       ''');
     } catch (_) {}
   }
+
   Future<void> _onUpgradeDB(Database db, int oldVersion, int newVersion) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS produk (
@@ -347,7 +351,7 @@ class DatabaseHelper {
     return result.map((json) => DetailTransaksi.fromMap(json)).toList();
   }
 
-  Future<Map<String, dynamic>> getRingkasanOmzetHariIni() async {
+  Future<ProdukTerlarisRow> getRingkasanOmzetHariIni() async {
     final db = await instance.database;
     final now = DateTime.now();
     final todayPrefix =
@@ -489,5 +493,19 @@ class DatabaseHelper {
     final db = await instance.database;
     final result = await db.rawQuery('SELECT COUNT(*) as total FROM produk');
     return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<ProdukTerlarisList> getTopProdukTerlaris({int limit = 5}) async {
+    final db = await instance.database;
+    return await db.rawQuery('''
+      SELECT 
+        nama_produk,
+        SUM(jumlah_qty) AS total_terjual,
+        SUM(subtotal) AS total_omzet
+      FROM detail_transaksi
+      GROUP BY nama_produk
+      ORDER BY total_terjual DESC
+      LIMIT ?
+    ''', [limit]);
   }
 }

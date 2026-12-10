@@ -5,9 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/database_helper.dart';
 import '../helpers/struk_pdf_helper.dart';
-import '../models/produk.dart';
-import '../models/pelanggan.dart';
+import '../helpers/thermal_receipt_helper.dart';
 import '../models/cart_item.dart';
+import '../models/pelanggan.dart';
+import '../models/produk.dart';
 import '../models/transaksi.dart';
 
 class TransaksiPosPage extends StatefulWidget {
@@ -30,7 +31,14 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
   Pelanggan? _pelangganTerpilih;
 
   int _kategoriTerpilih = 0;
-  final List<String> _kategoriList = ['Semua', 'Makanan', 'Minuman', 'Snack'];
+  final List<String> _kategoriList = [
+    'Semua',
+    'Makanan',
+    'Minuman',
+    'Snack',
+    'Dessert',
+    'Lainnya',
+  ];
   final _searchController = TextEditingController();
   String _keywordPencarian = '';
 
@@ -372,7 +380,7 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
           ),
           const SizedBox(height: 8),
 
-          // 4. GRID KATALOG PRODUK DARI SQLITE
+          // 4. GRID KATALOG PRODUK DARI SQLITE (SINKRON PROMO DISKON & HARGA CORET)
           Expanded(
             child: FutureBuilder<List<Produk>>(
               future: _produkFuture,
@@ -399,7 +407,7 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
-                    mainAxisExtent: 186,
+                    mainAxisExtent: 238,
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
                   ),
@@ -409,8 +417,13 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                     final inCartQty = _cart[p.id]?.kuantiti ?? 0;
                     final isOutOfStock = p.stok <= 0;
                     final isLowStock = p.stok > 0 && p.stok < 5;
+                    final adaDiskon = p.diskonPersen > 0;
+                    final hargaSetelahDiskon = adaDiskon
+                        ? p.hargaJual * (1 - p.diskonPersen / 100.0)
+                        : p.hargaJual;
 
                     return Card(
+                      clipBehavior: Clip.antiAlias,
                       elevation: 1,
                       color: Colors.white,
                       shape: RoundedRectangleBorder(
@@ -427,36 +440,73 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                       child: InkWell(
                         onTap: isOutOfStock ? null : () => _tambahKeCart(p),
                         borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFFF0F3),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      p.kategori,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        color: Color(0xFFFF2D55),
-                                        fontWeight: FontWeight.bold,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                ThermalReceiptHelper.buildProductImage(
+                                  p.gambarUrl,
+                                  height: 82,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                ),
+                                Positioned(
+                                  top: 6,
+                                  left: 6,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.92),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: Text(
+                                          p.kategori,
+                                          style: const TextStyle(
+                                            fontSize: 9,
+                                            color: Color(0xFFFF2D55),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                      if (adaDiskon) ...[
+                                        const SizedBox(width: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFF2D55),
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            'PROMO ${p.diskonPersen}%',
+                                            style: const TextStyle(
+                                              fontSize: 9,
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                  if (inCartQty > 0)
-                                    CircleAvatar(
-                                      radius: 11,
+                                ),
+                                if (inCartQty > 0)
+                                  Positioned(
+                                    top: 6,
+                                    right: 6,
+                                    child: CircleAvatar(
+                                      radius: 12,
                                       backgroundColor: const Color(0xFFFF2D55),
                                       child: Text(
                                         '$inCartQty',
@@ -467,114 +517,160 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                p.nama,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const Spacer(),
-                              Text(
-                                _currency.format(p.hargaJual),
-                                style: const TextStyle(
-                                  color: Color(0xFFFF2D55),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              // Indikator Stok & Peringatan Stok Menipis (< 5)
-                              if (isOutOfStock)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 3,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red.shade50,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border:
-                                        Border.all(color: Colors.red.shade200),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.cancel_outlined,
-                                        size: 12,
-                                        color: Colors.red,
-                                      ),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Stok Habis',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.red,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else if (isLowStock)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber.shade100,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: Colors.orange.shade400,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.warning_amber_rounded,
-                                        size: 12,
-                                        color: Colors.orange.shade900,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Stok Menipis (${p.stok})',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: Colors.orange.shade900,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              else
-                                Row(
+                              ],
+                            ),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(
-                                      Icons.inventory_2_outlined,
-                                      size: 12,
-                                      color: Colors.green,
-                                    ),
-                                    const SizedBox(width: 4),
                                     Text(
-                                      'Stok: ${p.stok}',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: Colors.grey.shade700,
+                                      p.nama,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
                                       ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
+                                    const Spacer(),
+                                    if (adaDiskon)
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              _currency
+                                                  .format(hargaSetelahDiskon),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Color(0xFFFF2D55),
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              _currency.format(p.hargaJual),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Colors.grey.shade500,
+                                                fontSize: 10.5,
+                                                decoration:
+                                                    TextDecoration.lineThrough,
+                                                decorationColor:
+                                                    Colors.grey.shade500,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    else
+                                      Text(
+                                        _currency.format(p.hargaJual),
+                                        style: const TextStyle(
+                                          color: Color(0xFFFF2D55),
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    const SizedBox(height: 4),
+                                    if (isOutOfStock)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.red.shade50,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: Colors.red.shade200,
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.cancel_outlined,
+                                              size: 12,
+                                              color: Colors.red,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Stok Habis',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.red,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    else if (isLowStock)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.amber.shade100,
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: Colors.orange.shade400,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.warning_amber_rounded,
+                                              size: 12,
+                                              color: Colors.orange.shade900,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Stok Menipis (${p.stok})',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.orange.shade900,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    else
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.inventory_2_outlined,
+                                            size: 12,
+                                            color: Colors.green,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Stok: ${p.stok}',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.grey.shade700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                   ],
                                 ),
-                            ],
-                          ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -718,6 +814,7 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = _cart.values.elementAt(index);
+                          final adaDiskon = item.produk.diskonPersen > 0;
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Row(
@@ -727,20 +824,73 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        item.produk.nama,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                        ),
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              item.produk.nama,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                          if (adaDiskon) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 5,
+                                                vertical: 1,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFFF2D55),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                '-${item.produk.diskonPersen}%',
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
-                                      Text(
-                                        '${_currency.format(item.produk.hargaJual)} x ${item.kuantiti}',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.grey,
+                                      if (adaDiskon)
+                                        Row(
+                                          children: [
+                                            Text(
+                                              '${_currency.format(item.hargaSetelahDiskon)} x ${item.kuantiti}',
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                color: Colors.black87,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              _currency
+                                                  .format(item.produk.hargaJual),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.grey,
+                                                decoration:
+                                                    TextDecoration.lineThrough,
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else
+                                        Text(
+                                          '${_currency.format(item.produk.hargaJual)} x ${item.kuantiti}',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Colors.grey,
+                                          ),
                                         ),
-                                      ),
                                       Text(
                                         _currency.format(item.subtotal),
                                         style: const TextStyle(
@@ -1170,6 +1320,8 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
         nominalKembali: kembali,
         metodePembayaran: metode,
         statusTransaksi: 'SELESAI',
+        namaKaryawan: _activeCashierName,
+        namaPelanggan: namaPelangganSnapshot,
       );
 
       final details = _cart.values.map((item) {
@@ -1177,7 +1329,7 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
           idTransaksi: 0,
           idProduk: item.produk.id!,
           namaProduk: item.produk.nama,
-          hargaSatuan: item.produk.hargaJual,
+          hargaSatuan: item.hargaSetelahDiskon,
           jumlahQty: item.kuantiti,
           subtotal: item.subtotal,
         );
@@ -1309,6 +1461,29 @@ class _TransaksiPosPageState extends State<TransaksiPosPage> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF0F172A),
+                        side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      ),
+                      icon: const Icon(Icons.receipt_long, size: 16),
+                      label: const Text(
+                        'Pratinjau Struk Thermal 58mm & WA',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      onPressed: () {
+                        ThermalReceiptHelper.showThermalPreviewDialog(
+                          context,
+                          transaksi: trx,
+                          details: details,
+                          cartItems: _cart.values.toList(),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),

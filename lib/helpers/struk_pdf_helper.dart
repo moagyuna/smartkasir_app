@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -52,14 +53,26 @@ class StrukPdfHelper {
                 ),
               ),
               pw.Divider(),
-              pw.Text('No Faktur : $nomorFaktur', style: const pw.TextStyle(fontSize: 9)),
+              pw.Text(
+                'No Faktur : $nomorFaktur',
+                style: const pw.TextStyle(fontSize: 9),
+              ),
               pw.Text(
                 'Waktu     : ${DateFormat('dd/MM/yyyy HH:mm').format(tanggal)}',
                 style: const pw.TextStyle(fontSize: 9),
               ),
-              pw.Text('Kasir     : $namaKasir', style: const pw.TextStyle(fontSize: 9)),
-              pw.Text('Pelanggan : $namaPelanggan', style: const pw.TextStyle(fontSize: 9)),
-              pw.Text('Metode    : $metodePembayaran', style: const pw.TextStyle(fontSize: 9)),
+              pw.Text(
+                'Kasir     : $namaKasir',
+                style: const pw.TextStyle(fontSize: 9),
+              ),
+              pw.Text(
+                'Pelanggan : $namaPelanggan',
+                style: const pw.TextStyle(fontSize: 9),
+              ),
+              pw.Text(
+                'Metode    : $metodePembayaran',
+                style: const pw.TextStyle(fontSize: 9),
+              ),
               pw.Divider(),
               ...items.map(
                 (item) => pw.Padding(
@@ -86,15 +99,24 @@ class StrukPdfHelper {
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
                   pw.Text('Subtotal:', style: const pw.TextStyle(fontSize: 9)),
-                  pw.Text(_currency.format(subtotal), style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(
+                    _currency.format(subtotal),
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
                 ],
               ),
               if (diskonMember > 0)
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Diskon Member (5%):', style: const pw.TextStyle(fontSize: 9)),
-                    pw.Text('-${_currency.format(diskonMember)}', style: const pw.TextStyle(fontSize: 9)),
+                    pw.Text(
+                      'Diskon Member (5%):',
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
+                    pw.Text(
+                      '-${_currency.format(diskonMember)}',
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
                   ],
                 ),
               pw.SizedBox(height: 2),
@@ -103,26 +125,44 @@ class StrukPdfHelper {
                 children: [
                   pw.Text(
                     'Total Belanja:',
-                    style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
                   ),
                   pw.Text(
                     _currency.format(totalBelanja),
-                    style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Uang Bayar:', style: const pw.TextStyle(fontSize: 9)),
-                  pw.Text(_currency.format(nominalBayar), style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(
+                    'Uang Bayar:',
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
+                  pw.Text(
+                    _currency.format(nominalBayar),
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
                 ],
               ),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('Uang Kembali:', style: const pw.TextStyle(fontSize: 9)),
-                  pw.Text(_currency.format(nominalKembali), style: const pw.TextStyle(fontSize: 9)),
+                  pw.Text(
+                    'Uang Kembali:',
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
+                  pw.Text(
+                    _currency.format(nominalKembali),
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
                 ],
               ),
               pw.Divider(),

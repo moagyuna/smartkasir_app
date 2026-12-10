@@ -1,12 +1,17 @@
+import 'dart:convert';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../models/produk.dart';
 import '../helpers/database_helper.dart';
+import '../helpers/thermal_receipt_helper.dart';
+import '../models/produk.dart';
 
 class FormProdukPage extends StatefulWidget {
   final Produk? produk;
+
   const FormProdukPage({super.key, this.produk});
 
   @override
@@ -15,42 +20,151 @@ class FormProdukPage extends StatefulWidget {
 
 class _FormProdukPageState extends State<FormProdukPage> {
   final _formKey = GlobalKey<FormState>();
-  final _kodeController = TextEditingController();
-  final _namaController = TextEditingController();
-  final _hargaBeliController = TextEditingController();
-  final _hargaJualController = TextEditingController();
-  final _stokController = TextEditingController();
-  final _diskonController = TextEditingController(text: '0');
+
+  late TextEditingController _kodeController;
+  late TextEditingController _namaController;
+  late TextEditingController _hargaBeliController;
+  late TextEditingController _hargaJualController;
+  late TextEditingController _stokController;
+  late TextEditingController _diskonController;
+
+  final List<String> _daftarKategori = [
+    'Makanan',
+    'Minuman',
+    'Snack',
+    'Sembako',
+    'ATK',
+    'Lainnya',
+  ];
 
   String _kategoriTerpilih = 'Makanan';
-  final List<String> _kategoriList = ['Makanan', 'Minuman', 'Snack', 'Dessert', 'Lainnya'];
-  bool _sedangMenyimpan = false;
-
-  final _currencyFormat = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp',
-    decimalDigits: 0,
-  );
+  String _gambarBase64OrUrl = '';
+  bool _isSaving = false;
 
   bool get _isEditMode => widget.produk != null;
 
   @override
   void initState() {
     super.initState();
-    if (_isEditMode) {
-      final p = widget.produk!;
-      _kodeController.text = p.kodeProduk;
-      _namaController.text = p.nama;
-      _kategoriTerpilih = _kategoriList.contains(p.kategori)
-          ? p.kategori
-          : 'Makanan';
-      _hargaBeliController.text = p.hargaBeli.toInt().toString();
-      _hargaJualController.text = p.hargaJual.toInt().toString();
-      _stokController.text = p.stok.toString();
-      _diskonController.text = p.diskonPersen.toString();
-    } else {
-      _kodeController.text =
-          'PRD-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+    final p = widget.produk;
+
+    _kodeController = TextEditingController(
+      text: p?.kodeProduk ?? _generateKodeSku(),
+    );
+    _namaController = TextEditingController(text: p?.nama ?? '');
+    _hargaBeliController = TextEditingController(
+      text: p != null
+          ? ThermalReceiptHelper.formatAngkaRibuan(p.hargaBeli)
+          : '',
+    );
+    _hargaJualController = TextEditingController(
+      text: p != null
+          ? ThermalReceiptHelper.formatAngkaRibuan(p.hargaJual)
+          : '',
+    );
+    _stokController = TextEditingController(
+      text: p != null ? p.stok.toString() : '10',
+    );
+    _diskonController = TextEditingController(
+      text: p != null ? p.diskonPersen.toString() : '0',
+    );
+
+    if (p != null && _daftarKategori.contains(p.kategori)) {
+      _kategoriTerpilih = p.kategori;
+    }
+    _gambarBase64OrUrl = p?.gambarUrl ?? '';
+  }
+
+  String _generateKodeSku() {
+    final rand = Random();
+    final angka = 100000 + rand.nextInt(900000);
+    return 'PRD-$angka';
+  }
+
+  Future<void> _pilihFoto(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final pickedFile = await picker.pickImage(
+        source: source,
+        maxWidth: 600,
+        maxHeight: 600,
+        imageQuality: 80,
+      );
+      if (pickedFile == null) return;
+
+      final bytes = await pickedFile.readAsBytes();
+      final b64 = base64Encode(bytes);
+      setState(() {
+        _gambarBase64OrUrl = 'data:image/jpeg;base64,$b64';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat foto: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _simpanProduk() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final hargaBeli = ThermalReceiptHelper.parseAngkaRibuan(
+      _hargaBeliController.text,
+    );
+    final hargaJual = ThermalReceiptHelper.parseAngkaRibuan(
+      _hargaJualController.text,
+    );
+    final stok = int.tryParse(_stokController.text.trim()) ?? 0;
+    final diskon = (int.tryParse(_diskonController.text.trim()) ?? 0)
+        .clamp(0, 100)
+        .toInt();
+
+    setState(() => _isSaving = true);
+
+    try {
+      final dataProduk = Produk(
+        id: widget.produk?.id,
+        kodeProduk: _kodeController.text.trim(),
+        nama: _namaController.text.trim(),
+        kategori: _kategoriTerpilih,
+        hargaBeli: hargaBeli,
+        hargaJual: hargaJual,
+        stok: stok,
+        diskonPersen: diskon,
+        gambarUrl: _gambarBase64OrUrl,
+      );
+
+      if (_isEditMode) {
+        await DatabaseHelper.instance.updateProduk(dataProduk);
+      } else {
+        await DatabaseHelper.instance.insertProduk(dataProduk);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isEditMode
+                ? 'Data produk berhasil diperbarui!'
+                : 'Produk baru berhasil ditambahkan!',
+          ),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan produk: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
@@ -65,58 +179,30 @@ class _FormProdukPageState extends State<FormProdukPage> {
     super.dispose();
   }
 
-  void _simpanKeDatabase() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _sedangMenyimpan = true);
-
-    try {
-      final double beli = double.parse(_hargaBeliController.text.trim());
-      final double jual = double.parse(_hargaJualController.text.trim());
-      final int stok = int.parse(_stokController.text.trim());
-      final int diskon = int.tryParse(_diskonController.text.trim()) ?? 0;
-
-      final produkData = Produk(
-        id: _isEditMode ? widget.produk!.id : null,
-        kodeProduk: _kodeController.text.trim(),
-        nama: _namaController.text.trim(),
-        kategori: _kategoriTerpilih,
-        hargaBeli: beli,
-        hargaJual: jual,
-        stok: stok,
-        gambarUrl: _isEditMode ? widget.produk!.gambarUrl : 'https://images.unsplash.com/photo-1541167760496-1628856ab772?w=500',
-        diskonPersen: diskon,
-      );
-
-      if (_isEditMode) {
-        await DatabaseHelper.instance.updateProduk(produkData);
-      } else {
-        await DatabaseHelper.instance.insertProduk(produkData);
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditMode
-                ? 'Data produk "${produkData.nama}" berhasil diperbarui!'
-                : 'Produk "${produkData.nama}" berhasil disimpan ke SQLite!',
-          ),
-          backgroundColor: const Color(0xFFFF2D55), // Pink Snackbar
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _sedangMenyimpan = false);
-    }
+  InputDecoration _inputDecoration({
+    required String label,
+    required IconData icon,
+    String? hint,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon, color: const Color(0xFFFF2D55)),
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF94A3B8)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFFFF2D55), width: 2),
+      ),
+    );
   }
 
   @override
@@ -124,137 +210,159 @@ class _FormProdukPageState extends State<FormProdukPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Text(_isEditMode ? 'Edit Data Produk' : 'Tambah Produk Baru'),
-        backgroundColor: const Color(0xFFFF2D55), // Pink AppBar
+        title: Text(
+          _isEditMode ? 'Edit Data Produk' : 'Tambah Produk Baru',
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: const Color(0xFFFF2D55),
         foregroundColor: Colors.white,
-        elevation: 0,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // KARTU FOTO PRODUK
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFEAEA), // Pink Muda Latar Info
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFFFFB3C1),
-                  ), // Border Pink Soft
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFFFCCD5)),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    Icon(
-                      _isEditMode ? Icons.edit_note : Icons.playlist_add_check,
-                      color: const Color(0xFFFF2D55), // Pink Ikon
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _isEditMode
-                            ? 'Anda sedang mengedit produk: ${widget.produk!.nama}'
-                            : 'Pastikan harga jual kasir lebih besar dari harga beli modal toko.',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(
-                            0xFF990022,
-                          ), // Teks Pink Gelap biar kontras
-                          fontWeight: FontWeight.w500,
-                        ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: ThermalReceiptHelper.buildProductImage(
+                        _gambarBase64OrUrl,
+                        height: 170,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFFF2D55),
+                              side: const BorderSide(color: Color(0xFFFF2D55)),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(25),
+                              ),
+                            ),
+                            icon: const Icon(Icons.camera_alt_outlined),
+                            label: const Text(
+                              'Kamera',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            onPressed: () => _pilihFoto(ImageSource.camera),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFF2D55),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(25),
+                              ),
+                            ),
+                            icon: const Icon(Icons.photo_library_outlined),
+                            label: const Text(
+                              'Galeri',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            onPressed: () => _pilihFoto(ImageSource.gallery),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              // KODE SKU PRODUK
               TextFormField(
                 controller: _kodeController,
-                readOnly: _isEditMode,
-                decoration: InputDecoration(
-                  labelText: 'Kode SKU Produk',
-                  prefixIcon: const Icon(
-                    Icons.qr_code,
-                    color: Color(0xFFFF2D55),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  filled: true,
-                  fillColor: _isEditMode ? Colors.grey.shade100 : Colors.white,
+                decoration: _inputDecoration(
+                  label: 'Kode SKU Produk',
+                  icon: Icons.qr_code_2,
                 ),
-                validator: (val) => val == null || val.trim().isEmpty
-                    ? 'Kode wajib diisi'
-                    : null,
+                validator: (val) =>
+                    (val == null || val.trim().isEmpty) ? 'Wajib diisi' : null,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // NAMA PRODUK BARANG
               TextFormField(
                 controller: _namaController,
-                decoration: InputDecoration(
-                  labelText: 'Nama Produk Barang',
-                  prefixIcon: const Icon(
-                    Icons.shopping_bag_outlined,
-                    color: Color(0xFFFF2D55),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
+                textCapitalization: TextCapitalization.words,
+                decoration: _inputDecoration(
+                  label: 'Nama Produk Barang',
+                  icon: Icons.shopping_bag_outlined,
+                  hint: 'Contoh: Seblak Ceker',
                 ),
-                validator: (val) => val == null || val.trim().isEmpty
-                    ? 'Nama barang tidak boleh kosong'
-                    : null,
+                validator: (val) =>
+                    (val == null || val.trim().isEmpty) ? 'Wajib diisi' : null,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // KELOMPOK KATEGORI
               DropdownButtonFormField<String>(
-                value: _kategoriTerpilih,
-                decoration: InputDecoration(
-                  labelText: 'Kelompok Kategori',
-                  prefixIcon: const Icon(
-                    Icons.category_outlined,
-                    color: Color(0xFFFF2D55),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
+                initialValue: _kategoriTerpilih,
+                decoration: _inputDecoration(
+                  label: 'Kelompok Kategori',
+                  icon: Icons.category_outlined,
                 ),
-                items: _kategoriList.map((kat) {
-                  return DropdownMenuItem(value: kat, child: Text(kat));
-                }).toList(),
+                items: _daftarKategori
+                    .map(
+                      (kat) => DropdownMenuItem(value: kat, child: Text(kat)),
+                    )
+                    .toList(),
                 onChanged: (val) {
-                  if (val != null) setState(() => _kategoriTerpilih = val);
+                  if (val != null) {
+                    setState(() => _kategoriTerpilih = val);
+                  }
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // HARGA MODAL & HARGA JUAL (DENGAN PEMISAH RIBUAN OTOMATIS)
               Row(
                 children: [
                   Expanded(
                     child: TextFormField(
                       controller: _hargaBeliController,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        labelText: 'Harga Modal (Rp)',
-                        prefixIcon: const Icon(
-                          Icons.monetization_on_outlined,
-                          color: Color(0xFFFF2D55),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        RibuanInputFormatter(),
+                      ],
+                      decoration: _inputDecoration(
+                        label: 'Harga Modal (Rp)',
+                        icon: Icons.monetization_on_outlined,
+                        hint: '10.000',
                       ),
                       validator: (val) {
-                        if (val == null || val.isEmpty) return 'Wajib diisi';
-                        if (double.tryParse(val) == null ||
-                            double.parse(val) <= 0)
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Wajib diisi';
+                        }
+                        if (ThermalReceiptHelper.parseAngkaRibuan(val) <= 0) {
                           return 'Harus > 0';
+                        }
                         return null;
                       },
                     ),
@@ -264,33 +372,31 @@ class _FormProdukPageState extends State<FormProdukPage> {
                     child: TextFormField(
                       controller: _hargaJualController,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        labelText: 'Harga Jual (Rp)',
-                        prefixIcon: const Icon(
-                          Icons.price_check,
-                          color: Color(0xFFFF2D55),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        RibuanInputFormatter(),
+                      ],
+                      decoration: _inputDecoration(
+                        label: 'Harga Jual (Rp)',
+                        icon: Icons.sell_outlined,
+                        hint: '20.000',
                       ),
                       validator: (val) {
-                        if (val == null || val.isEmpty) return 'Wajib diisi';
-                        final jual = double.tryParse(val) ?? 0;
-                        final beli =
-                            double.tryParse(_hargaBeliController.text) ?? 0;
-                        if (jual <= 0) return 'Harus > 0';
-                        if (jual <= beli) return 'Harus > Modal';
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Wajib diisi';
+                        }
+                        if (ThermalReceiptHelper.parseAngkaRibuan(val) <= 0) {
+                          return 'Harus > 0';
+                        }
                         return null;
                       },
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // STOK FISIK & DISKON (%)
               Row(
                 children: [
                   Expanded(
@@ -298,20 +404,12 @@ class _FormProdukPageState extends State<FormProdukPage> {
                       controller: _stokController,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        labelText: 'Stok Fisik',
-                        prefixIcon: const Icon(
-                          Icons.inventory_2_outlined,
-                          color: Color(0xFFFF2D55),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
+                      decoration: _inputDecoration(
+                        label: 'Stok Fisik',
+                        icon: Icons.inventory_outlined,
                       ),
-                      validator: (val) => val == null || val.isEmpty
-                          ? 'Stok wajib diisi'
+                      validator: (val) => (val == null || val.trim().isEmpty)
+                          ? 'Wajib diisi'
                           : null,
                     ),
                   ),
@@ -321,46 +419,29 @@ class _FormProdukPageState extends State<FormProdukPage> {
                       controller: _diskonController,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        labelText: 'Diskon (%)',
-                        prefixIcon: const Icon(
-                          Icons.discount_outlined,
-                          color: Color(0xFFFF2D55),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
+                      decoration: _inputDecoration(
+                        label: 'Diskon (%)',
+                        icon: Icons.local_offer_outlined,
                       ),
-                      validator: (val) {
-                        final d = int.tryParse(val ?? '0') ?? 0;
-                        // PROTEKSI DISKON: Maksimal hanya boleh 50%
-                        if (d < 0 || d > 50) {
-                          return 'Diskon maksimal 50%'; 
-                        }
-                        return null;
-                      },
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 30),
+              const SizedBox(height: 24),
+
+              // TOMBOL SIMPAN
               SizedBox(
-                width: double.infinity,
-                height: 52,
+                height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: _sedangMenyimpan ? null : _simpanKeDatabase,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(
-                      0xFFFF2D55,
-                    ), // Pink Tombol Simpan
+                    backgroundColor: const Color(0xFFFF2D55),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  icon: _sedangMenyimpan
+                  onPressed: _isSaving ? null : _simpanProduk,
+                  icon: _isSaving
                       ? const SizedBox(
                           width: 20,
                           height: 20,
@@ -369,18 +450,12 @@ class _FormProdukPageState extends State<FormProdukPage> {
                             strokeWidth: 2,
                           ),
                         )
-                      : Icon(
-                          _isEditMode
-                              ? Icons.check_circle_outline
-                              : Icons.save_outlined,
-                        ),
+                      : const Icon(Icons.save_outlined),
                   label: Text(
-                    _isEditMode
-                        ? 'PERBARUI DATA PRODUK'
-                        : 'SIMPAN PRODUK KE DATABASE',
+                    _isEditMode ? 'SIMPAN PERUBAHAN' : 'SIMPAN PRODUK BARU',
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
                       fontSize: 15,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),

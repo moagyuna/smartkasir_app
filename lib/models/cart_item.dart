@@ -6,7 +6,13 @@ class CartItem {
 
   CartItem({required this.produk, this.kuantiti = 1});
 
-  double get subtotal => produk.hargaJual * kuantiti;
+  double get hargaSetelahDiskon {
+    if (produk.diskonPersen <= 0) return produk.hargaJual;
+    final potongan = produk.hargaJual * (produk.diskonPersen / 100.0);
+    return produk.hargaJual - potongan;
+  }
+
+  double get subtotal => hargaSetelahDiskon * kuantiti;
 
   bool tambahKuantiti() {
     if (kuantiti < produk.stok) {
